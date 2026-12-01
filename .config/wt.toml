@@ -1,4 +1,5 @@
 post-start = "scripts/wt-create {{ branch | sanitize }}"
+pre-remove = "scripts/wt-cleanup"
 
 
 # # Project Configuration
