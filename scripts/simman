@@ -1,0 +1,97 @@
+#!/bin/sh
+#
+# simman - manage an iOS simulator for the current directory.
+#
+#   simman create <name>        create a simulator, store its UDID in .simudid
+#   simman delete               delete the simulator listed in .simudid
+#   simman <command> [args...]  run 'xcrun simctl <command> <udid> [args...]'
+#
+# Environment:
+#   SIMMAN_DEVICE_TYPE  device type to create (default: newest iPhone)
+#   SIMMAN_RUNTIME      runtime to use (default: newest compatible runtime)
+
+set -eu
+
+UDID_FILE=.simudid
+
+die() {
+	echo "simman: $*" >&2
+	exit 1
+}
+
+usage() {
+	echo "usage: simman create <name>" >&2
+	echo "       simman delete" >&2
+	echo "       simman <simctl-command> [args...]" >&2
+	exit 2
+}
+
+read_udid() {
+	[ -f "$UDID_FILE" ] || die "$UDID_FILE not found; run 'simman create <name>' first"
+	udid=$(tr -d '[:space:]' <"$UDID_FILE")
+	[ -n "$udid" ] || die "$UDID_FILE is empty"
+}
+
+default_device_type() {
+	# simctl lists device types newest first.
+	xcrun simctl list devicetypes iPhone |
+		sed -n 's/.*(\(com\.apple\.CoreSimulator\.SimDeviceType\.[^)]*\))$/\1/p' |
+		head -n 1
+}
+
+cmd_create() {
+	[ $# -eq 1 ] && [ -n "$1" ] || usage
+	name=$1
+
+	[ ! -e "$UDID_FILE" ] ||
+		die "$UDID_FILE already exists (simulator $(cat "$UDID_FILE")); run 'simman delete' first"
+
+	device_type=${SIMMAN_DEVICE_TYPE:-$(default_device_type)}
+	[ -n "$device_type" ] || die "no iPhone device type found; set SIMMAN_DEVICE_TYPE"
+
+	if [ -n "${SIMMAN_RUNTIME:-}" ]; then
+		udid=$(xcrun simctl create "$name" "$device_type" "$SIMMAN_RUNTIME")
+	else
+		udid=$(xcrun simctl create "$name" "$device_type")
+	fi
+	[ -n "$udid" ] || die "simctl did not return a UDID"
+
+	if ! printf '%s\n' "$udid" >"$UDID_FILE"; then
+		xcrun simctl delete "$udid" || true
+		die "could not write $UDID_FILE"
+	fi
+
+	echo "Created simulator '$name' ($device_type): $udid"
+}
+
+cmd_delete() {
+	[ $# -eq 0 ] || usage
+	read_udid
+
+	if xcrun simctl list devices | grep -q "($udid)"; then
+		xcrun simctl delete "$udid" || die "failed to delete simulator $udid"
+		echo "Deleted simulator $udid"
+	else
+		echo "simman: simulator $udid no longer exists" >&2
+	fi
+
+	rm -f "$UDID_FILE"
+}
+
+cmd_forward() {
+	cmd=$1
+	shift
+	read_udid
+	exec xcrun simctl "$cmd" "$udid" "$@"
+}
+
+[ $# -ge 1 ] || usage
+cmd=$1
+shift
+
+case $cmd in
+create) cmd_create "$@" ;;
+delete) cmd_delete "$@" ;;
+-h | --help) usage ;;
+*) cmd_forward "$cmd" "$@" ;;
+esac
