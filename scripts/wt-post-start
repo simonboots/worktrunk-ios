@@ -1,0 +1,17 @@
+#!/bin/sh
+#
+# wt-post-start - set up a new worktree.
+#
+#   wt-post-start <name>    create a simulator for the worktree named <name>
+
+set -eu
+
+usage() {
+	echo "usage: wt-post-start <name>" >&2
+	exit 2
+}
+
+[ $# -eq 1 ] && [ -n "$1" ] || usage
+name=$1
+
+exec "$(dirname "$0")/simman" create "$name"

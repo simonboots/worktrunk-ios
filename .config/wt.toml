@@ -1,5 +1,5 @@
-post-start = "scripts/wt-create {{ branch | sanitize }}"
-pre-remove = "scripts/wt-cleanup"
+post-start = "scripts/wt-post-start {{ branch | sanitize }}"
+pre-remove = "scripts/wt-pre-remove"
 
 
 # # Project Configuration

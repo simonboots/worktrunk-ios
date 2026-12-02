@@ -1,0 +1,16 @@
+#!/bin/sh
+#
+# wt-pre-remove - tear down a worktree.
+#
+#   wt-pre-remove    delete the worktree's simulator
+
+set -eu
+
+usage() {
+	echo "usage: wt-pre-remove" >&2
+	exit 2
+}
+
+[ $# -eq 0 ] || usage
+
+exec "$(dirname "$0")/simman" delete
