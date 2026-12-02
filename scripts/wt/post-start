@@ -1,8 +1,8 @@
 #!/bin/sh
 #
-# wt-post-start - set up a new worktree.
+# post-start - set up a new worktree.
 #
-#   wt-post-start <name> [<base-dir>]
+#   post-start <name> [<base-dir>]
 #
 # Clone the simulator listed in <base-dir>/.simudid as <name>, or create a
 # new simulator named <name> if <base-dir> is not given or has no .simudid.
@@ -10,7 +10,7 @@
 set -eu
 
 usage() {
-	echo "usage: wt-post-start <name> [<base-dir>]" >&2
+	echo "usage: post-start <name> [<base-dir>]" >&2
 	exit 2
 }
 

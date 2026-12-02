@@ -1,2 +1,2 @@
-post-start = "scripts/wt-post-start {{ branch | sanitize }} {{ base_worktree_path | default('') }}"
-pre-remove = "scripts/wt-pre-remove"
+post-start = "scripts/wt/post-start {{ branch | sanitize }} {{ base_worktree_path | default('') }}"
+pre-remove = "scripts/wt/pre-remove"
