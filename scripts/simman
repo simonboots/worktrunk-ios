@@ -3,6 +3,8 @@
 # simman - manage an iOS simulator for the current directory.
 #
 #   simman create <name>        create a simulator, store its UDID in .simudid
+#   simman clone <dir> <name>   clone the simulator listed in <dir>/.simudid,
+#                               store the new UDID in .simudid
 #   simman delete               delete the simulator listed in .simudid
 #   simman <command> [args...]  run 'xcrun simctl <command> <udid> [args...]'
 #
@@ -21,6 +23,7 @@ die() {
 
 usage() {
 	echo "usage: simman create <name>" >&2
+	echo "       simman clone <dir> <name>" >&2
 	echo "       simman delete" >&2
 	echo "       simman <simctl-command> [args...]" >&2
 	exit 2
@@ -30,6 +33,20 @@ read_udid() {
 	[ -f "$UDID_FILE" ] || die "$UDID_FILE not found; run 'simman create <name>' first"
 	udid=$(tr -d '[:space:]' <"$UDID_FILE")
 	[ -n "$udid" ] || die "$UDID_FILE is empty"
+}
+
+require_no_udid_file() {
+	[ ! -e "$UDID_FILE" ] ||
+		die "$UDID_FILE already exists (simulator $(cat "$UDID_FILE")); run 'simman delete' first"
+}
+
+write_udid() {
+	[ -n "$udid" ] || die "simctl did not return a UDID"
+
+	if ! printf '%s\n' "$udid" >"$UDID_FILE"; then
+		xcrun simctl delete "$udid" || true
+		die "could not write $UDID_FILE"
+	fi
 }
 
 default_device_type() {
@@ -43,8 +60,7 @@ cmd_create() {
 	[ $# -eq 1 ] && [ -n "$1" ] || usage
 	name=$1
 
-	[ ! -e "$UDID_FILE" ] ||
-		die "$UDID_FILE already exists (simulator $(cat "$UDID_FILE")); run 'simman delete' first"
+	require_no_udid_file
 
 	device_type=${SIMMAN_DEVICE_TYPE:-$(default_device_type)}
 	[ -n "$device_type" ] || die "no iPhone device type found; set SIMMAN_DEVICE_TYPE"
@@ -54,14 +70,27 @@ cmd_create() {
 	else
 		udid=$(xcrun simctl create "$name" "$device_type")
 	fi
-	[ -n "$udid" ] || die "simctl did not return a UDID"
-
-	if ! printf '%s\n' "$udid" >"$UDID_FILE"; then
-		xcrun simctl delete "$udid" || true
-		die "could not write $UDID_FILE"
-	fi
+	write_udid
 
 	echo "Created simulator '$name' ($device_type): $udid"
+}
+
+cmd_clone() {
+	[ $# -eq 2 ] && [ -n "$1" ] && [ -n "$2" ] || usage
+	source_file=$1/$UDID_FILE
+	name=$2
+
+	require_no_udid_file
+
+	[ -f "$source_file" ] || die "$source_file not found"
+	source_udid=$(tr -d '[:space:]' <"$source_file")
+	[ -n "$source_udid" ] || die "$source_file is empty"
+
+	udid=$(xcrun simctl clone "$source_udid" "$name") ||
+		die "failed to clone simulator $source_udid (it must be shut down)"
+	write_udid
+
+	echo "Cloned simulator $source_udid as '$name': $udid"
 }
 
 cmd_delete() {
@@ -91,6 +120,7 @@ shift
 
 case $cmd in
 create) cmd_create "$@" ;;
+clone) cmd_clone "$@" ;;
 delete) cmd_delete "$@" ;;
 -h | --help) usage ;;
 *) cmd_forward "$cmd" "$@" ;;

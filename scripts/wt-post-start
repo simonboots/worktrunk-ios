@@ -2,16 +2,26 @@
 #
 # wt-post-start - set up a new worktree.
 #
-#   wt-post-start <name>    create a simulator for the worktree named <name>
+#   wt-post-start <name> [<base-dir>]
+#
+# Clone the simulator listed in <base-dir>/.simudid as <name>, or create a
+# new simulator named <name> if <base-dir> is not given or has no .simudid.
 
 set -eu
 
 usage() {
-	echo "usage: wt-post-start <name>" >&2
+	echo "usage: wt-post-start <name> [<base-dir>]" >&2
 	exit 2
 }
 
-[ $# -eq 1 ] && [ -n "$1" ] || usage
+[ $# -ge 1 ] && [ $# -le 2 ] && [ -n "$1" ] || usage
 name=$1
+base_dir=${2:-}
 
-exec "$(dirname "$0")/simman" create "$name"
+simman=$(dirname "$0")/simman
+
+if [ -n "$base_dir" ] && [ -f "$base_dir/.simudid" ]; then
+	exec "$simman" clone "$base_dir" "$name"
+fi
+
+exec "$simman" create "$name"
